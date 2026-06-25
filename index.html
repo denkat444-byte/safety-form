@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site Safety Walk Mobile Form</title>
+    <style>
+        :root {
+            --primary: #d32f2f;
+            --bg: #f5f5f5;
+            --card-bg: #ffffff;
+            --text: #333333;
+            --border: #e0e0e0;
+            --yes-color: #2e7d32;
+            --no-color: #c62828;
+            --na-color: #616161;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 15px; padding-bottom: 60px; }
+        .header { background: var(--card-bg); padding: 20px; border-radius: 8px; border-top: 5px solid var(--primary); margin-bottom: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        h1 { font-size: 1.4rem; color: var(--primary); margin-bottom: 15px; text-transform: uppercase; text-align: center; }
+        .meta-input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem; }
+        .section-title { background: #333; color: #fff; padding: 10px; border-radius: 6px; margin: 20px 0 10px 0; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .item-card { background: var(--card-bg); padding: 15px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .item-text { font-size: 0.95rem; font-weight: 500; margin-bottom: 12px; line-height: 1.4; }
+        .btn-group { display: flex; gap: 10px; margin-bottom: 10px; }
+        .btn-opt { flex: 1; padding: 12px; border: 1px solid var(--border); background: #f9f9f9; border-radius: 6px; font-size: 0.9rem; font-weight: bold; cursor: pointer; transition: all 0.2s; text-align: center; }
+        
+        /* Radio button trick for mobile touch styling */
+        .btn-group input { display: none; }
+        .btn-group label { display: block; width: 100%; text-align: center; }
+        
+        .btn-group input[value="Yes"]:checked + label { background: var(--yes-color); color: white; border-color: var(--yes-color); }
+        .btn-group input[value="No"]:checked + label { background: var(--no-color); color: white; border-color: var(--no-color); }
+        .btn-group input[value="NA"]:checked + label { background: var(--na-color); color: white; border-color: var(--na-color); }
+        
+        .remarks-input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; resize: vertical; }
+        .actions { margin-top: 25px; display: flex; flex-direction: column; gap: 12px; }
+        .btn-main { background: var(--primary); color: white; border: none; padding: 15px; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; width: 100%; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-main:active { transform: scale(0.98); }
+        
+        /* Summary Report Overlay style */
+        .summary-box { background: #fff; border: 2px solid #333; padding: 20px; margin-top: 25px; border-radius: 8px; display: none; }
+        .summary-table { width: 100%; border-collapse: collapse; margin-top: 15px; margin-bottom: 15px; }
+        .summary-table th, .summary-table td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 0.9rem; }
+        .summary-table th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Safety Walk Site Inspection</h1>
+        <input type="text" id="siteName" class="meta-input" placeholder="Name of Site">
+        <input type="date" id="walkDate" class="meta-input">
+        <input type="text" id="location" class="meta-input" placeholder="Location of Site">
+        <input type="text" id="contractor" class="meta-input" placeholder="Name of Contractor">
+        <input type="text" id="supervisor" class="meta-input" placeholder="Name of Supervisor / Responsible">
+    </div>
+
+    <form id="checklistForm">
+        <div id="formContainer"></div>
+        <div class="actions">
+            <button type="button" class="btn-main" onclick="generateSummary()">Generate Summary Report</button>
+        </div>
+    </form>
+
+    <div id="summaryReport" class="summary-box">
+        <h2 style="color:var(--primary); margin-bottom:10px; border-bottom:2px solid var(--primary); padding-bottom:5px;">SITE SAFETY WALK SUMMARY REPORT</h2>
+        <div id="summaryMeta" style="margin-bottom:15px; font-size:0.95rem; line-height:1.5;"></div>
+        
+        <h3>Compliance Breakdown</h3>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Compliant (Yes)</th>
+                    <th>Non-Compliant (No)</th>
+                    <th>N/A</th>
+                </tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+        </table>
+        
+        <h3 style="color:var(--no-color); margin-top:15px;">Critical Deficiencies Found ("No" Items)</h3>
+        <ul id="deficiencyList" style="margin-left:20px; margin-top:8px; line-height:1.5; font-size:0.95rem;"></ul>
+        
+        <button type="button" class="btn-main" style="background:#333; margin-top:20px;" onclick="window.print()">Print / Save PDF</button>
+    </div>
+
+    <script>
+        const checklistData = [
+            {
+                category: "Personal Protective Equipment",
+                items: [
+                    { id: 1, text: "Foot protection worn as required (Safety Shoes for Foot Protection)" },
+                    { id: 2, text: "Hand protection detailed as required (Safety Gloves for Hand Protection)" },
+                    { id: 3, text: "Head protection mandatory at site and detailed (Helmet for Head and Eye protection)" }
+                ]
+            },
+            {
+                category: "Job Specific Personal Protective Equipment",
+                items: [
+                    { id: 4, text: "Full body harness double lanyard with snap hook (Safety Belt)" },
+                    { id: 5, text: "Safety Goggles or Face Shield" }
+                ]
+            },
+            {
+                category: "Gas Cutting Set",
+                items: [
+                    { id: 6, text: "Hoses are free from mechanical damage, cuts, burns, or flashing signs" },
+                    { id: 7, text: "Proper clamps provided at both ends of hoses" },
+                    { id: 8, text: "Cylinders in use are kept away from dynamic sparks, open flames, or material hoist" },
+                    { id: 9, text: "All connections are leak checked & tested to be leak-free" },
+                    { id: 10, text: "Flashback arrestor is provided" },
+                    { id: 11, text: "Cylinders are kept away from live electrical cables or grounding lines" },
+                    { id: 12, text: "Regulators and gauges are in good working condition" }
+                ]
+            },
+            {
+                category: "Welding Machine",
+                items: [
+                    { id: 13, text: "Terminals properly tightened in power source" },
+                    { id: 14, text: "On / off switch in good working condition" },
+                    { id: 15, text: "Are cables properly free from twists, tape, or hazards" },
+                    { id: 16, text: "Electrode holder and lead in good working condition" },
+                    { id: 17, text: "Proper earthing provided (Double Earthing)" }
+                ]
+            },
+            {
+                category: "Grinder",
+                items: [
+                    { id: 18, text: "Body guard plate intact at individual wheel protection" },
+                    { id: 19, text: "Dead man switch active before operating grinder" }
+                ]
+            },
+            {
+                category: "Hand Tools",
+                items: [
+                    { id: 20, text: "Use of tool are in good condition" },
+                    { id: 21, text: "Correct tool is standard item" }
+                ]
+            },
+            {
+                category: "Housekeeping",
+                items: [
+                    { id: 22, text: "Material storage is orderly and well stacked" },
+                    { id: 23, text: "While stacking the materials, there is no hindrance in passage for movement of people" },
+                    { id: 24, text: "Removable waste materials generated during erection or drilling regular base from working area" },
+                    { id: 25, text: "Is the standard scaling platform ladder built, standard to be operated and storage" }
+                ]
+            }
+        ];
+
+        // Default today's date
+        document.getElementById('walkDate').valueAsDate = new Date();
+
+        // Render Form Items
+        const container = document.getElementById('formContainer');
+        checklistData.forEach(cat => {
+            const sectionHeader = document.createElement('div');
+            sectionHeader.className = 'section-title';
+            sectionHeader.innerText = cat.category;
+            container.appendChild(sectionHeader);
+
+            cat.items.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'item-card';
+                card.innerHTML = `
+                    <div class="item-text"><strong>${item.id}.</strong> ${item.text}</div>
+                    <div class="btn-group">
+                        <div style="flex:1;">
+                            <input type="radio" id="yes-${item.id}" name="status-${item.id}" value="Yes" data-cat="${cat.category}" data-text="${item.text}">
+                            <label for="yes-${item.id}" class="btn-opt">YES</label>
+                        </div>
+                        <div style="flex:1;">
+Use code with caution.
+
+NO
+
+
+
+N/A
+
+
+
+`;
+container.appendChild(card);
+});
+});
+// Generate Summary Logic
+function generateSummary() {
+const summaryBox = document.getElementById('summaryReport');
+const metaDiv = document.getElementById('summaryMeta');
+const tbody = document.getElementById('summaryTableBody');
+const defList = document.getElementById('deficiencyList');
+// Populate Meta Data
+metaDiv.innerHTML = <strong>Site Name:</strong> ${document.getElementById('siteName').value || 'N/A'}<br> <strong>Date:</strong> ${document.getElementById('walkDate').value}<br> <strong>Location:</strong> ${document.getElementById('location').value || 'N/A'}<br> <strong>Contractor:</strong> ${document.getElementById('contractor').value || 'N/A'}<br> <strong>Supervisor:</strong> ${document.getElementById('supervisor').value || 'N/A'};
+// Calculate Breakdown metrics
+tbody.innerHTML = '';
+defList.innerHTML = '';
+checklistData.forEach(cat => {
+let yesCount = 0;
+let noCount = 0;
+let naCount = 0;
+cat.items.forEach(item => {
+const selected = document.querySelector(input[name="status-${item.id}"]:checked).value;
+const remark = document.getElementById(remark-${item.id}).value;
+if (selected === 'Yes') yesCount++;
+if (selected === 'No') {
+noCount++;
+const li = document.createElement('li');
+li.innerHTML = <strong>[${cat.category}] Item ${item.id}:</strong> ${item.text} <br> <span style="color:#d32f2f;">Remark: ${remark || 'No remark added.'}</span>;
+defList.appendChild(li);
+}
+if (selected === 'NA') naCount++;
+});
+const row = document.createElement('tr');
+row.innerHTML = <td><strong>${cat.category}</strong></td> <td style="color:var(--yes-color); font-weight:bold;">${yesCount}</td> <td style="color:${noCount > 0 ? 'var(--no-color)' : 'inherit'}; font-weight:bold;">${noCount}</td> <td>${naCount}</td>;
+tbody.appendChild(row);
+});
+if (defList.children.length === 0) {
+defList.innerHTML = 'No deficiencies found! Site is fully compliant.';
+}
+summaryBox.style.display = 'block';
+summaryBox.scrollIntoView({ behavior: 'smooth' });
+}
+
+
+
+
+### Features of This App:
+* **Mobile Layout Optimization**: Radio choices are replaced with large, easy-to-tap color blocks.
+* **Smart Progress Defaults**: All items default to **N/A** so you only tap when you observe a condition.
+* **Auto-Reporting Engine**: Dynamic metrics update automatically when clicking **"Generate Summary Report"**.
+
+***
+
+If you are satisfied with this tracking workflow, let me know if you would like me to:
+* Add a **"Take Photo / Upload Image"** field to the form
+* Integrate a **digital touch signature pad** for field approval sign-off
+* Adjust the color palette to fit a specific **corporate branding standard**
+You said: digital touch signature pad
+Here is the updated mobile-friendly HTML code. I have added an HTML5 Canvas-based Digital Touch Signature Pad directly into the form's sign-off section. It supports touch gestures on mobile devices and mouse actions on desktops, allowing supervisors to sign with their finger or a stylus right in the field.
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Site Safety Walk Mobile Form with Signature</title>
+    <style>
+        :root {
+            --primary: #d32f2f;
+            --bg: #f5f5f5;
+            --card-bg: #ffffff;
+            --text: #333333;
+            --border: #e0e0e0;
+            --yes-color: #2e7d32;
+            --no-color: #c62828;
+            --na-color: #616161;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 15px; padding-bottom: 60px; }
+        .header { background: var(--card-bg); padding: 20px; border-radius: 8px; border-top: 5px solid var(--primary); margin-bottom: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        h1 { font-size: 1.4rem; color: var(--primary); margin-bottom: 15px; text-transform: uppercase; text-align: center; }
+        .meta-input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 1rem; }
+        .section-title { background: #333; color: #fff; padding: 10px; border-radius: 6px; margin: 20px 0 10px 0; font-size: 1rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        .item-card { background: var(--card-bg); padding: 15px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .item-text { font-size: 0.95rem; font-weight: 500; margin-bottom: 12px; line-height: 1.4; }
+        .btn-group { display: flex; gap: 10px; margin-bottom: 10px; }
+        .btn-opt { flex: 1; padding: 12px; border: 1px solid var(--border); background: #f9f9f9; border-radius: 6px; font-size: 0.9rem; font-weight: bold; cursor: pointer; transition: all 0.2s; text-align: center; }
+        
+        .btn-group input { display: none; }
+        .btn-group label { display: block; width: 100%; text-align: center; }
+        
+        .btn-group input[value="Yes"]:checked + label { background: var(--yes-color); color: white; border-color: var(--yes-color); }
+        .btn-group input[value="No"]:checked + label { background: var(--no-color); color: white; border-color: var(--no-color); }
+        .btn-group input[value="NA"]:checked + label { background: var(--na-color); color: white; border-color: var(--na-color); }
+        
+        .remarks-input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; resize: vertical; }
+        .actions { margin-top: 25px; display: flex; flex-direction: column; gap: 12px; }
+        .btn-main { background: var(--primary); color: white; border: none; padding: 15px; border-radius: 8px; font-size: 1.1rem; font-weight: bold; cursor: pointer; width: 100%; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-main:active { transform: scale(0.98); }
+        
+        /* Signature Pad Styling */
+        .signature-container { margin-top: 15px; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 10px; text-align: center; }
+        .sig-canvas { border: 1px dashed #999; background: #fafafa; border-radius: 4px; display: block; margin: 0 auto 10px auto; touch-action: none; }
+        .btn-sec { background: #e0e0e0; color: #333; border: none; padding: 8px 15px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; cursor: pointer; }
+        
+        /* Summary Report Box */
+        .summary-box { background: #fff; border: 2px solid #333; padding: 20px; margin-top: 25px; border-radius: 8px; display: none; }
+        .summary-table { width: 100%; border-collapse: collapse; margin-top: 15px; margin-bottom: 15px; }
+        .summary-table th, .summary-table td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 0.9rem; }
+        .summary-table th { background-color: #f2f2f2; }
+        .saved-signature-img { border: 1px solid var(--border); background: #fdfdfd; max-height: 80px; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Safety Walk Site Inspection</h1>
+        <input type="text" id="siteName" class="meta-input" placeholder="Name of Site">
+        <input type="date" id="walkDate" class="meta-input">
+        <input type="text" id="location" class="meta-input" placeholder="Location of Site">
+        <input type="text" id="name" class="meta-input" placeholder="Name of Contractor">
+        <input type="text" id="supervisor" class="meta-input" placeholder="Name of Supervisor / Responsible">
+    </div>
+
+    <form id="checklistForm">
+        <div id="formContainer"></div>
+        
+        <!-- Field Sign-Off Section inside form -->
+        <div class="section-title">Field Sign-Off</div>
+        <div class="signature-container">
+            <p style="font-size: 0.9rem; font-weight: bold; margin-bottom: 8px; text-align: left;">Inspector / Reviewer Signature:</p>
+            <canvas id="sigCanvas" class="sig-canvas" width="300" height="120"></canvas>
+            <button type="button" class="btn-sec" onclick="clearSignature()">Clear Signature</button>
+        </div>
+
+        <div class="actions">
+            <button type="button" class="btn-main" onclick="generateSummary()">Generate Summary Report</button>
+        </div>
+    </form>
+
+    <div id="summaryReport" class="summary-box">
+        <h2 style="color:var(--primary); margin-bottom:10px; border-bottom:2px solid var(--primary); padding-bottom:5px;">SITE SAFETY WALK SUMMARY REPORT</h2>
+        <div id="summaryMeta" style="margin-bottom:15px; font-size:0.95rem; line-height:1.5;"></div>
+        
+        <h3>Compliance Breakdown</h3>
+        <table class="summary-table">
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Compliant (Yes)</th>
+                    <th>Non-Compliant (No)</th>
+                    <th>N/A</th>
+                </tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+        </table>
+        
+        <h3 style="color:var(--no-color); margin-top:15px;">Critical Deficiencies Found ("No" Items)</h3>
+        <ul id="deficiencyList" style="margin-left:20px; margin-top:8px; line-height:1.5; font-size:0.95rem;"></ul>
+        
+        <h3 style="margin-top:20px;">Authorization</h3>
+        <div id="summarySignature" style="margin-top:10px; font-size:0.95rem;"></div>
+        
+        <button type="button" class="btn-main" style="background:#333; margin-top:20px;" onclick="window.print()">Print / Save PDF</button>
+    </div>
+
+    <script>
+        const checklistData = [
+            {
+                category: "Personal Protective Equipment",
+                items: [
+                    { id: 1, text: "Foot protection worn as required (Safety Shoes for Foot Protection)" },
+                    { id: 2, text: "Hand protection detailed as required (Safety Gloves for Hand Protection)" },
+                    { id: 3, text: "Head protection mandatory at site and detailed (Helmet for Head and Eye protection)" }
+                ]
+            },
+            {
+                category: "Job Specific Personal Protective Equipment",
+                items: [
+                    { id: 4, text: "Full body harness double lanyard with snap hook (Safety Belt)" },
+                    { id: 5, text: "Safety Goggles or Face Shield" }
+                ]
+            },
+            {
+                category: "Gas Cutting Set",
+                items: [
+                    { id: 6, text: "Hoses are free from mechanical damage, cuts, burns, or flashing signs" },
+                    { id: 7, text: "Proper clamps provided at both ends of hoses" },
+                    { id: 8, text: "Cylinders in use are kept away from dynamic sparks, open flames, or material hoist" },
+                    { id: 9, text: "All connections are leak checked & tested to be leak-free" },
+                    { id: 10, text: "Flashback arrestor is provided" },
+                    { id: 11, text: "Cylinders are kept away from live electrical cables or grounding lines" },
+                    { id: 12, text: "Regulators and gauges are in good working condition" }
+                ]
+            },
+            {
+                category: "Welding Machine",
+                items: [
+                    { id: 13, text: "Terminals properly tightened in power source" },
+                    { id: 14, text: "On / off switch in good working condition" },
+                    { id: 15, text: "Are cables properly free from twists, tape, or hazards" },
+                    { id: 16, text: "Electrode holder and lead in good working condition" },
+                    { id: 17, text: "Proper earthing provided (Double Earthing)" }
+                ]
+            },
+            {
+                category: "Grinder",
+                items: [
+                    { id: 18, text: "Body guard plate intact at individual wheel protection" },
+                    { id: 19, text: "Dead man switch active before operating grinder" }
+                ]
+            },
+            {
+                category: "Hand Tools",
+                items: [
+                    { id: 20, text: "Use of tool are in good condition" },
+                    { id: 21, text: "Correct tool is standard item" }
+                ]
+            },
+            {
+                category: "Housekeeping",
+                items: [
+                    { id: 22, text: "Material storage is orderly and well stacked" },
+                    { id: 23, text: "While stacking the materials, there is no hindrance in passage for movement of people" },
+                    { id: 24, text: "Removable waste materials generated during erection or drilling regular base from working area" },
+                    { id: 25, text: "Is the standard scaling platform ladder built, standard to be operated and storage" }
+                ]
+Use code with caution.
+}
+];
+// Default today's date
+document.getElementById('walkDate').valueAsDate = new Date();
+// Render Form Items
+const container = document.getElementById('formContainer');
+checklistData.forEach(cat => {
+const sectionHeader = document.createElement('div');
+sectionHeader.className = 'section-title';
+sectionHeader.innerText = cat.category;
+container.appendChild(sectionHeader);
+cat.items.forEach(item => {
+const card = document.createElement('div');
+card.className = 'item-card';
+card.innerHTML = <div class="item-text"><strong>${item.id}.</strong> ${item.text}</div> <div class="btn-group"> <div style="flex:1;"> <input type="radio" id="yes-${item.id}" name="status-${item.id}" value="Yes" data-cat="${cat.category}" data-text="${item.text}"> <label for="yes-${item.id}" class="btn-opt">YES</label> </div> <div style="flex:1;"> <input type="radio" id="no-${item.id}" name="status-${item.id}" value="No" data-cat="${cat.category}" data-text="${item.text}"> <label for="no-${item.id}" class="btn-opt">NO</label> </div> <div style="flex:1;"> <input type="radio" id="na-${item.id}" name="status-${item.id}" value="NA" data-cat="${cat.category}" data-text="${item.text}" checked> <label for="na-${item.id}" class="btn-opt">N/A</label> </div> </div> <textarea id="remark-${item.id}" class="remarks-input" placeholder="Add remarks or specific location details..."></textarea>;
+container.appendChild(card);
+});
+});
+// --- SIGNATURE PAD CANVAS LOGIC ---
+const canvas = document.getElementById('sigCanvas');
+const ctx = canvas.getContext('2d');
+let isDrawing = false;
+// Dynamic coordinate resolution for mobile scaling
+function getPos(e) {
+const rect = canvas.getBoundingClientRect();
+const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+return { x: clientX - rect.left, y: clientY - rect.top };
+}
+function startDraw(e) { isDrawing = true; ctx.beginPath(); const p = getPos(e); ctx.moveTo(p.x, p.y); e.preventDefault(); }
+function draw(e) { if (!isDrawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.lineWidth = 2; ctx.strokeStyle = "#000"; ctx.stroke(); e.preventDefault(); }
+function endDraw() { isDrawing = false; }
+canvas.addEventListener('mousedown', startDraw);
+canvas.addEventListener('mousemove', draw);
+window.addEventListener('mouseup', endDraw);
+canvas.addEventListener('touchstart', startDraw);
+canvas.addEventListener('touchmove', draw);
+window.addEventListener('touchend', endDraw);
+function clearSignature() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+// --- GENERATE REPORT LOGIC ---
+function generateSummary() {
+const summaryBox = document.getElementById('summaryReport');
+const metaDiv = document.getElementById('summaryMeta');
+const tbody = document.getElementById('summaryTableBody');
+const defList = document.getElementById('deficiencyList');
+const sigDiv = document.getElementById('summarySignature');
+// Populate Meta Data
+metaDiv.innerHTML = <strong>Site Name:</strong> ${document.getElementById('siteName').value || 'N/A'}<br> <strong>Date:</strong> ${document.getElementById('walkDate').value}<br> <strong>Location:</strong> ${document.getElementById('location').value || 'N/A'}<br> <strong>Contractor:</strong> ${document.getElementById('contractor').value || 'N/A'}<br> <strong>Supervisor:</strong> ${document.getElementById('supervisor').value || 'N/A'};
+// Calculate Metrics
+tbody.innerHTML = '';
+defList.innerHTML = '';
+checklistData.forEach(cat => {
+let yesCount = 0;
+let noCount = 0;
+let naCount = 0;
+cat.items.forEach(item => {
+const selected = document.querySelector(input[name="status-${item.id}"]:checked).value;
+const remark = document.getElementById(remark-${item.id}).value;
+if (selected === 'Yes') yesCount++;
+if (selected === 'No') {
+noCount++;
+const li = document.createElement('li');
+li.innerHTML = <strong>[${cat.category}] Item ${item.id}:</strong> ${item.text} <br> <span style="color:#d32f2f;">Remark: ${remark || 'No remark added.'}</span>;
+defList.appendChild(li);
+}
+if (selected === 'NA') naCount++;
+});
+const row = document.createElement('tr');
+row.innerHTML = <td><strong>${cat.category}</strong></td> <td style="color:var(--yes-color); font-weight:bold;">${yesCount}</td> <td style="color:${noCount > 0 ? 'var(--no-color)' : 'inherit'}; font-weight:bold;">${noCount}</td> <td>${naCount}</td>;
+tbody.appendChild(row);
+});
+if (defList.children.length === 0) {
+defList.innerHTML = 'No deficiencies found! Site is fully compliant.';
+}
+// Export Signature to Summary Box
+const dataUrl = canvas.toDataURL();
+const reviewerName = document.getElementById('supervisor').value || 'Authorized Inspector';
+sigDiv.innerHTML = <strong>Signed By:</strong> ${reviewerName}<br> <img src="${dataUrl}" class="saved-signature-img" alt="Inspector Signature"/>;
+summaryBox.style.display = 'block';
+summaryBox.scrollIntoView({ behavior: 'smooth' });
+}
+
+
+
+
+### Updates Made:
+* **HTML5 Canvas Integration**: Replaced standard text inputs for authorization with a fluid gesture-based drawing block.
+* **Mobile Handling Variables**: Prevents native mobile scrolling while drawing so the canvas stays steady on tablets or mobile phones.
+* **Dynamic Exporting**: Captures the digital sketch as an image and instantly updates the static summary block for report validation.
+
+***
+
+If you'd like, I can:
+* Add a **"Take Photo / Attach File"** camera capture feature
+* Style the look to perfectly match your **company colors and brand identity**
+* Setup an **automatic Excel / CSV downloader data export button**
+
+Let me know what your next preference is for this form tool!
+You said: How do I make this usable
+To make this code usable on your mobile phone or compute
